@@ -54,21 +54,14 @@ NUM_VARS = {
 }
 
 # Prediction lengths per dataset (Table 1)
+# Pruned to 3 representative horizons: short / medium / long
 PRED_LENS = {
-    "ETTh1":      [24, 48, 168, 336, 720, 960],
-    "ETTh2":      [24, 48, 168, 336, 720, 960],
-    "ETTm1":      [24, 48, 96,  288, 672, 1344],
-    "ECL":        [24, 48, 168, 336, 720, 960],
-    "AirQuality": [24, 48, 168, 336, 720],
+    "ETTh1":      [168, 336, 960],   # 24 and 720 already done
+    "ETTh2":      [24, 720],
+    "ETTm1":      [24, 672],
+    "ECL":        [24, 168, 720],
+    "AirQuality": [24, 168, 720],
     "Nasdaq":     [30, 60, 120],
-}
-
-# Table 3 prediction lengths
-TABLE3_PRED_LENS = {
-    "ETTh1": [168, 960],
-    "ETTh2": [168, 960],
-    "ETTm1": [96,  1344],
-    "ECL":   [168, 960],
 }
 
 # Table 2: fixed input=48, varying pred on ETTh1
@@ -85,7 +78,7 @@ INPUT_LENS: dict[str, dict[int, int]] = {
     "Nasdaq": {30:60, 60:60, 120:60},
 }
 
-SEEDS = [12, 22, 32, 42, 52]
+SEEDS = [12]
 
 
 def set_seed(seed: int):
@@ -157,19 +150,22 @@ def run_single(
     ckpt_tag = f"{dataset}_{model_name}_{norm}_{pred_len}_{seed}"
     ckpt_dir = Path(args.checkpoint_dir) / ckpt_tag
 
+    # Per-model learning rates (paper Appendix A)
+    MODEL_LRS = {"informer": 1e-4, "scinet": 1e-3, "nbeats": 1e-4}
+
     # LR grid search for N-BEATS (Appendix A.12)
     if model_name == "nbeats" and args.lr_search:
         lr = lr_grid_search(
             model_fn=lambda: build_model(model_name, norm, input_len, pred_len, num_vars),
             loaders=loaders,
-            lr_candidates=[1e-5, 5e-5, 1e-4, 5e-4, 1e-3],
-            epochs=5,
+            lr_candidates=[1e-5, 1e-4, 1e-3],
+            epochs=3,
             weight_decay=1e-3,
             device=args.device,
             tmp_dir=ckpt_dir / "lrsearch",
         )
     else:
-        lr = args.lr
+        lr = MODEL_LRS.get(model_name, args.lr)
 
     model = build_model(model_name, norm, input_len, pred_len, num_vars)
     ilt_w = 0.5 if model_name == "scinet" else 0.0
@@ -190,6 +186,11 @@ def run_single(
 
     results = trainer.evaluate("test")
     results["seed"] = seed
+
+    # Save a small forecast sample for inspection (first batch only)
+    forecasts = trainer.collect_forecasts("test", max_batches=1)
+    results["forecast_sample"] = forecasts
+
     return results
 
 
@@ -247,7 +248,7 @@ TABLE1_PAIRS = [
     ("nbeats",   "none"), ("nbeats",   "revin"),
     ("scinet",   "none"), ("scinet",   "revin"),
 ]
-TABLE1_DATASETS = ["ETTh1", "ETTh2", "ETTm1", "ECL"]
+TABLE1_DATASETS = ["ETTh1"]
 
 
 def run_table1(args) -> dict:
@@ -283,147 +284,6 @@ def run_table2(args) -> dict:
         all_results[f"{model_name}/{norm}"] = res
 
     _save_results(all_results, args.output, "table2")
-    return all_results
-
-
-def run_table3(args) -> dict:
-    """Table 3: All 8 normalization methods with N-BEATS baseline."""
-    norms = ["minmax", "zscore", "layernorm", "dain",
-             "batchnorm", "revbn", "instancenorm", "revin"]
-    datasets = TABLE1_DATASETS if args.sweep_all else [args.dataset]
-    all_results = {}
-
-    for dataset in datasets:
-        for norm in norms:
-            res = sweep(dataset, "nbeats", norm,
-                        TABLE3_PRED_LENS[dataset], args)
-            all_results[f"{dataset}/{norm}"] = res
-
-    _save_results(all_results, args.output, "table3")
-    _print_table3_summary(all_results, datasets, norms)
-    return all_results
-
-
-def run_table4(args) -> dict:
-    """Table 4: Additional datasets — AirQuality, Nasdaq, M4."""
-    all_results = {}
-    extra_datasets = ["AirQuality", "Nasdaq"]
-    pairs = [("informer","none"),("informer","revin"),
-             ("nbeats","none"),  ("nbeats","revin"),
-             ("scinet","none"),  ("scinet","revin")]
-
-    for dataset in extra_datasets:
-        for model_name, norm in pairs:
-            try:
-                res = sweep(dataset, model_name, norm, PRED_LENS[dataset], args)
-                all_results[f"{dataset}/{model_name}/{norm}"] = res
-            except Exception as e:
-                print(f"  Skipping {dataset}/{model_name}/{norm}: {e}")
-
-    # M4 is handled separately (univariate, different eval protocol)
-    try:
-        from data import get_m4_loaders, M4_HORIZONS
-        m4_results = {}
-        for freq in ["Yearly", "Quarterly", "Monthly", "Weekly", "Daily", "Hourly"]:
-            for norm in ["none", "revin"]:
-                try:
-                    loaders = get_m4_loaders(freq, data_dir=args.data_dir,
-                                             batch_size=args.batch_size)
-                    # M4 is univariate (K=1)
-                    pred_len = M4_HORIZONS[freq]
-                    input_len = pred_len * 2
-                    base = build_base_model("nbeats", input_len, pred_len, 1)
-                    model = wrap_with_norm(base, norm, 1)
-                    trainer = Trainer(model, loaders, lr=1e-4, device=args.device,
-                                      checkpoint_dir=Path(args.checkpoint_dir) / f"M4_{freq}_{norm}")
-                    if not args.eval_only:
-                        trainer.fit(epochs=args.epochs, patience=args.patience)
-                    r = trainer.evaluate("test")
-                    m4_results[f"{freq}/{norm}"] = r
-                    print(f"  M4 {freq} {norm}: MSE={r['mse']:.4f} MAE={r['mae']:.4f}")
-                except Exception as e:
-                    print(f"  M4 {freq}/{norm} failed: {e}")
-        all_results["M4"] = m4_results
-    except Exception as e:
-        print(f"  M4 skipped: {e}")
-
-    _save_results(all_results, args.output, "table4")
-    return all_results
-
-
-def run_table5(args) -> dict:
-    """Table 5: Cross-domain ETT forecasting."""
-    import numpy as np, pandas as pd
-    from data import _download_ett, SPLIT_BOUNDS
-    from data import TimeSeriesDataset
-    from torch.utils.data import DataLoader
-
-    data_dir = Path(args.data_dir)
-    _download_ett(data_dir)
-
-    def load_raw(name):
-        df = pd.read_csv(data_dir / f"{name}.csv", parse_dates=["date"], index_col="date")
-        return df.values.astype(np.float32)
-
-    # Cross-domain pairs used in the paper
-    pairs = [
-        ("ETTh1", "ETTh2"), ("ETTh2", "ETTh1"),
-        ("ETTh2", "ETTm1"), ("ETTm1", "ETTh1"),
-        ("ETTh1", "ETTm1"), ("ETTm1", "ETTh2"),
-    ]
-    pred_lens = [336, 960]
-    all_results = {}
-
-    for src, tgt in pairs:
-        src_data = load_raw(src)
-        tgt_data = load_raw(tgt)
-        # Use last 4 months of target as test
-        tgt_b = SPLIT_BOUNDS.get(tgt, {})
-        te_s, te_e = tgt_b.get("test", (int(len(tgt_data)*0.8), len(tgt_data)))
-        tgt_test = tgt_data[te_s:min(te_e, len(tgt_data))]
-
-        for pred_len in pred_lens:
-            input_len = min(336, pred_len)
-            num_vars = min(src_data.shape[1], tgt_data.shape[1])
-
-            # Normalise with src train stats
-            tr_s, tr_e = SPLIT_BOUNDS.get(src, {}).get("train", (0, int(len(src_data)*0.7)))
-            tr_mean = src_data[tr_s:tr_e, :num_vars].mean(0, keepdims=True)
-            tr_std  = src_data[tr_s:tr_e, :num_vars].std(0,  keepdims=True)
-            tr_std  = np.where(tr_std < 1e-8, 1.0, tr_std)
-
-            def _make_ds(raw, split_indices):
-                return TimeSeriesDataset(raw[:, :num_vars], input_len, pred_len,
-                                         split_indices, tr_mean[:, :num_vars],
-                                         tr_std[:, :num_vars])
-
-            tr_ds = _make_ds(src_data, (tr_s, tr_e))
-            va_s, va_e = SPLIT_BOUNDS.get(src, {}).get("val", (tr_e, tr_e + 2880))
-            va_ds = _make_ds(src_data, (va_s, min(va_e, len(src_data))))
-            te_ds = _make_ds(tgt_data, (te_s, min(te_e, len(tgt_data))))
-
-            loaders = {
-                "train": DataLoader(tr_ds, batch_size=args.batch_size, shuffle=True),
-                "val":   DataLoader(va_ds, batch_size=args.batch_size),
-                "test":  DataLoader(te_ds, batch_size=args.batch_size),
-            }
-
-            for norm in ["none", "revin"]:
-                for seed in args.seeds[:1]:   # 1 seed for cross-domain
-                    set_seed(seed)
-                    model = build_model("scinet", norm, input_len, pred_len, num_vars)
-                    tag = f"crossdomain_{src}to{tgt}_{pred_len}_{norm}_{seed}"
-                    trainer = Trainer(model, loaders, lr=1e-3, device=args.device,
-                                      checkpoint_dir=Path(args.checkpoint_dir) / tag,
-                                      ilt_weight=0.5)
-                    if not args.eval_only:
-                        trainer.fit(epochs=args.epochs, patience=args.patience)
-                    r = trainer.evaluate("test")
-                    key = f"{src}→{tgt}/pred{pred_len}/{norm}"
-                    all_results[key] = r
-                    print(f"  {key}: MSE={r['mse']:.4f} MAE={r['mae']:.4f}")
-
-    _save_results(all_results, args.output, "table5")
     return all_results
 
 
@@ -526,26 +386,6 @@ def _print_table1_summary(results: dict, datasets: list):
                       f"{avg.get('mse_mean', 0):>9.4f} {avg.get('mae_mean', 0):>9.4f}")
 
 
-def _print_table3_summary(results: dict, datasets: list, norms: list):
-    for ds in datasets:
-        print(f"\n{'─'*60}\n  Dataset: {ds}\n{'─'*60}")
-        print(f"{'Norm':<16}", end="")
-        for pl in TABLE3_PRED_LENS[ds]:
-            print(f"  pred={pl:>4} MSE  MAE", end="")
-        print()
-        for norm in norms:
-            key = f"{ds}/{norm}"
-            if key not in results:
-                continue
-            print(f"{norm:<16}", end="")
-            for pl in TABLE3_PRED_LENS[ds]:
-                rkey = f"nbeats_{norm}_pred{pl}"
-                avg = results[key].get(rkey, {}).get("avg", {})
-                print(f"  {avg.get('mse_mean',0):>8.4f} "
-                      f"{avg.get('mae_mean',0):>5.4f}", end="")
-            print()
-
-
 # ─────────────────────────────────────────────────────────────────────────────
 # CLI
 # ─────────────────────────────────────────────────────────────────────────────
@@ -554,7 +394,7 @@ def main():
     parser = argparse.ArgumentParser(description="RevIN paper reproduction")
 
     # What to run
-    parser.add_argument("--table",  default=None, choices=["1","2","3","4","5"],
+    parser.add_argument("--table",  default=None, choices=["1","2"],
                         help="Run a full table experiment")
     parser.add_argument("--figure", default=None,
                         choices=["1","2","3","4","5","6","all"],
@@ -599,12 +439,6 @@ def main():
         run_table1(args)
     elif args.table == "2":
         run_table2(args)
-    elif args.table == "3":
-        run_table3(args)
-    elif args.table == "4":
-        run_table4(args)
-    elif args.table == "5":
-        run_table5(args)
     elif args.figure:
         run_figures(args)
     else:

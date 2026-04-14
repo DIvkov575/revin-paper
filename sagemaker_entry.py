@@ -28,7 +28,7 @@ DATA_DIR       = "/tmp/revin_data"
 
 # ── parse hyperparameters injected by SageMaker ───────────────────────────────
 parser = argparse.ArgumentParser(description="RevIN SageMaker entry point")
-parser.add_argument("--tables",         default="1,2,3,4,5",
+parser.add_argument("--tables",         default="1,2",
                     help="Comma-separated table numbers to run, e.g. '1,2,3'")
 parser.add_argument("--dataset_filter", default=None,
                     help="Restrict Table 1 to a single dataset, e.g. 'ETTh1'")
@@ -37,7 +37,7 @@ parser.add_argument("--epochs",      type=int,   default=100)
 parser.add_argument("--patience",    type=int,   default=5)
 parser.add_argument("--lr",          type=float, default=1e-4)
 parser.add_argument("--weight_decay",type=float, default=1e-3)
-parser.add_argument("--seeds",       type=int, nargs="+", default=[12, 22, 32, 42, 52])
+parser.add_argument("--seeds",       type=int, nargs="+", default=[12])
 parser.add_argument("--lr_search",   action="store_true")
 parser.add_argument("--num_workers", type=int,   default=4)
 parser.add_argument("--device",      default=None)
@@ -91,12 +91,6 @@ for table in tables:
         res = m.run_table1(args)
     elif table == "2":
         res = m.run_table2(args)
-    elif table == "3":
-        res = m.run_table3(args)
-    elif table == "4":
-        res = m.run_table4(args)
-    elif table == "5":
-        res = m.run_table5(args)
     else:
         print(f"Unknown table {table!r}, skipping.")
         continue

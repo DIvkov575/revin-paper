@@ -133,6 +133,24 @@ class Trainer:
             self._load("best.pt")
         return self._epoch(split, train=False)
 
+    def collect_forecasts(self, split: Split = "test", load_best: bool = True,
+                          max_batches: int = 1) -> dict:
+        """Return a sample of predictions and targets (first max_batches batches).
+        Shape: preds/targets are (N, T_y, K) as nested lists."""
+        if load_best:
+            self._load("best.pt")
+        self.model.eval()
+        preds, targets = [], []
+        with torch.no_grad():
+            for i, batch in enumerate(self.loaders[split]):
+                if i >= max_batches:
+                    break
+                x, y = batch[0].to(self.device), batch[1].to(self.device)
+                pred = self._forward(x)
+                preds.extend(pred.cpu().float().numpy().tolist())
+                targets.extend(y.cpu().float().numpy().tolist())
+        return {"preds": preds, "targets": targets}
+
     def per_timestep_mse(self, split: Split = "test", load_best: bool = True) -> np.ndarray:
         """Return MSE at each forecast timestep. Shape: (T_y,)."""
         if load_best:
@@ -295,8 +313,8 @@ class Trainer:
 def lr_grid_search(
     model_fn: Callable[[], nn.Module],
     loaders: dict,
-    lr_candidates: list[float] = [1e-5, 5e-5, 1e-4, 5e-4, 1e-3],
-    epochs: int = 5,
+    lr_candidates: list[float] = [1e-5, 1e-4, 1e-3],
+    epochs: int = 3,
     weight_decay: float = 1e-3,
     device: str | None = None,
     tmp_dir: str | Path = "/tmp/revin_lrsearch",

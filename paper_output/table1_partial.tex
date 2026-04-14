@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\caption{Ours --- ETTh\textsubscript{1}, pred $\in$ \{24, 720\}, 1 seed. Bold = better of baseline vs +RevIN.}
+\label{tab:table1_partial}
+\small
+\begin{tabular}{llcccccc}
+\toprule
+Pred & Metric & \multicolumn{2}{c}{Informer} & \multicolumn{2}{c}{N-BEATS} & \multicolumn{2}{c}{SCINet} \\
+ &  & Base & +RevIN & Base & +RevIN & Base & +RevIN \\
+\midrule
+\multirow{2}{*}{24} & MSE & 0.566 & \textbf{0.522} & 0.377 & \textbf{0.363} & 0.448 & \textbf{0.393} \\
+ & MAE & 0.521 & \textbf{0.475} & 0.404 & \textbf{0.390} & 0.460 & \textbf{0.410} \\
+\midrule
+\multirow{2}{*}{720} & MSE & 1.502 & \textbf{1.097} & 0.716 & \textbf{0.676} & 1.322 & \textbf{0.743} \\
+ & MAE & 0.981 & \textbf{0.773} & 0.628 & \textbf{0.597} & 0.892 & \textbf{0.633} \\
+\bottomrule
+\end{tabular}
+\end{table}

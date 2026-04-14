@@ -42,8 +42,8 @@ from pathlib import Path
 parser = argparse.ArgumentParser(description="Launch RevIN SageMaker job")
 parser.add_argument("--tables",        default="1,2,3,4,5",
                     help="Comma-separated table numbers (default: all)")
-parser.add_argument("--instance-type", default="ml.g4dn.2xlarge",
-                    help="SageMaker instance type (default: ml.g4dn.2xlarge, T4 GPU)")
+parser.add_argument("--instance-type", default="ml.g5.2xlarge",
+                    help="SageMaker instance type (default: ml.g5.2xlarge, A10G GPU)")
 parser.add_argument("--role-arn",      default=None,
                     help="SageMaker execution role ARN. Created automatically if omitted.")
 parser.add_argument("--bucket",        default=None,
@@ -306,7 +306,7 @@ def _submit(job_config: dict):
 ts = int(time.time())
 
 if args.parallel:
-    TABLE1_DATASETS = ["ETTh1", "ETTh2", "ETTm1", "ECL"]
+    TABLE1_DATASETS = ["ETTh1", "ETTh2", "ETTm1"]
     requested_tables = [t.strip() for t in args.tables.split(",")]
     job_configs = []
     if "1" in requested_tables:
