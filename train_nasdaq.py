@@ -231,9 +231,8 @@ def main():
     print(f"\nSaved {out_png}")
     print(f"Saved {out_pdf}")
 
-    # ── zoomed: context window + forecast only ────────────────────────────────
-    context = 120   # steps of history to show before forecast
-    zoom_start = max(0, fs - context)
+    # ── zoomed: last 1000 steps + forecast ───────────────────────────────────
+    zoom_start = max(0, T_te - 1000)
 
     x_zoom = np.arange(zoom_start, T_te)
     gt_zoom = test_series[zoom_start:]

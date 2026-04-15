@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.27 (TeX Live 2025/Homebrew) (preloaded format=pdflatex 2025.3.15)  14 APR 2026 08:55
+This is pdfTeX, Version 3.141592653-2.6-1.40.27 (TeX Live 2025/Homebrew) (preloaded format=pdflatex 2025.3.15)  14 APR 2026 09:58
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -252,58 +252,66 @@ Package pdftex.def Info: fig1_forecast_pred720.png  used on input line 19.
 (pdftex.def)             Requested size: 491.43513pt x 315.44565pt.
 LaTeX Font Info:    External font `cmex10' loaded for size
 (Font)              <10.95> on input line 21.
-LaTeX Font Info:    Trying to load font information for OMS+cmr on input line 2
-7.
-
-(/opt/homebrew/Cellar/texlive/20250308_1/share/texmf-dist/tex/latex/base/omscmr
-.fd
-File: omscmr.fd 2024/11/19 v2.5n Standard LaTeX font definitions
-)
-LaTeX Font Info:    Font shape `OMS/cmr/m/n' in size <10.95> not available
-(Font)              Font shape `OMS/cmsy/m/n' tried instead on input line 27.
 LaTeX Font Info:    External font `cmex10' loaded for size
 (Font)              <7> on input line 30.
 LaTeX Font Info:    External font `cmex10' loaded for size
 (Font)              <5> on input line 30.
 
+LaTeX Warning: `h' float specifier changed to `ht'.
+
+
+Overfull \hbox (17.37148pt too wide) in paragraph at lines 79--87
+ [][] 
+ []
+
 
 LaTeX Warning: `h' float specifier changed to `ht'.
 
 
 LaTeX Warning: `h' float specifier changed to `ht'.
 
-<fig6_nasdaq_paper_style.png, id=3, 933.7284pt x 247.1634pt>
-File: fig6_nasdaq_paper_style.png Graphic file (type png)
-<use fig6_nasdaq_paper_style.png>
-Package pdftex.def Info: fig6_nasdaq_paper_style.png  used on input line 81.
-(pdftex.def)             Requested size: 491.43513pt x 130.08328pt.
+<fig_nasdaq_all_models.png, id=3, 933.7284pt x 231.264pt>
+File: fig_nasdaq_all_models.png Graphic file (type png)
+<use fig_nasdaq_all_models.png>
+Package pdftex.def Info: fig_nasdaq_all_models.png  used on input line 116.
+(pdftex.def)             Requested size: 491.43513pt x 121.71536pt.
 
 
 [1
 
 {/opt/homebrew/Cellar/texlive/20250308_1/share/texmf-dist/fonts/map/pdftex/updm
 ap/pdftex.map} <./fig1_forecast_pred720.png>]
+<fig6_nasdaq_pred60.png, id=14, 933.7284pt x 358.941pt>
+File: fig6_nasdaq_pred60.png Graphic file (type png)
+<use fig6_nasdaq_pred60.png>
+Package pdftex.def Info: fig6_nasdaq_pred60.png  used on input line 124.
+(pdftex.def)             Requested size: 491.43513pt x 188.91238pt.
 
-[2 <./fig6_nasdaq_paper_style.png>]
 
-[3] (./comparison.aux)
+[2 <./fig_nasdaq_all_models.png>]
+<fig6_nasdaq_pred60_zoom.png, id=21, 716.9184pt x 323.2878pt>
+File: fig6_nasdaq_pred60_zoom.png Graphic file (type png)
+<use fig6_nasdaq_pred60_zoom.png>
+Package pdftex.def Info: fig6_nasdaq_pred60_zoom.png  used on input line 131.
+(pdftex.def)             Requested size: 491.43513pt x 221.60866pt.
+
+
+[3 <./fig6_nasdaq_pred60.png>]
+
+[4 <./fig6_nasdaq_pred60_zoom.png>] (./comparison.aux)
  ***********
 LaTeX2e <2024-11-01> patch level 2
 L3 programming layer <2025-01-18>
  ***********
-
-
-LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
-
  ) 
 Here is how much of TeX's memory you used:
- 3567 strings out of 473190
- 63501 string characters out of 5704335
- 466434 words of memory out of 5000000
- 26824 multiletter control sequences out of 15000+600000
- 563404 words of font info for 51 fonts, out of 8000000 for 9000
+ 3559 strings out of 473190
+ 63483 string characters out of 5704335
+ 480476 words of memory out of 5000000
+ 26819 multiletter control sequences out of 15000+600000
+ 563096 words of font info for 50 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 57i,10n,65p,547b,380s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 57i,10n,65p,303b,353s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </opt/homebrew/Cellar/texlive/20250308_1/share/texmf-dist/fonts/type1/public/
 amsfonts/cm/cmbx10.pfb></opt/homebrew/Cellar/texlive/20250308_1/share/texmf-dis
 t/fonts/type1/public/amsfonts/cm/cmr10.pfb></opt/homebrew/Cellar/texlive/202503
@@ -312,10 +320,10 @@ ellar/texlive/20250308_1/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.
 pfb></opt/homebrew/Cellar/texlive/20250308_1/share/texmf-dist/fonts/type1/publi
 c/amsfonts/cm/cmr8.pfb></opt/homebrew/Cellar/texlive/20250308_1/share/texmf-dis
 t/fonts/type1/public/amsfonts/cm/cmsy10.pfb>
-Output written on comparison.pdf (3 pages, 870341 bytes).
+Output written on comparison.pdf (4 pages, 1010051 bytes).
 PDF statistics:
- 49 PDF objects out of 1000 (max. 8388607)
- 27 compressed objects within 1 object stream
+ 56 PDF objects out of 1000 (max. 8388607)
+ 29 compressed objects within 1 object stream
  0 named destinations out of 1000 (max. 500000)
- 11 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 21 words of extra memory for PDF output out of 10000 (max. 10000000)
 

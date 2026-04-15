@@ -21,11 +21,11 @@
   (Informer, N-BEATS, SCINet).}
 \end{figure}
 
-%% ── Our results ──────────────────────────────────────────────────────────────
+%% ── Our results (Table 1) ────────────────────────────────────────────────────
 \begin{table}[t]
 \centering
-\caption{Ours --- ETTh\textsubscript{1}, pred $\in$ \{24, 720\}, 1 seed. Bold = better of baseline vs +RevIN.}
-\label{tab:table1_partial}
+\caption{Ours --- ETTh\textsubscript{1}, all pred lengths, 1 seed. Bold = better of baseline vs +RevIN.}
+\label{tab:table1_ours}
 \small
 \begin{tabular}{llcccccc}
 \toprule
@@ -35,15 +35,24 @@ Pred & Metric & \multicolumn{2}{c}{Informer} & \multicolumn{2}{c}{N-BEATS} & \mu
 \multirow{2}{*}{24} & MSE & 0.566 & \textbf{0.522} & 0.377 & \textbf{0.363} & 0.448 & \textbf{0.393} \\
  & MAE & 0.521 & \textbf{0.475} & 0.404 & \textbf{0.390} & 0.460 & \textbf{0.410} \\
 \midrule
+\multirow{2}{*}{168} & MSE & 1.147 & \textbf{0.628} & 0.500 & \textbf{0.490} & 0.829 & \textbf{0.525} \\
+ & MAE & 0.854 & \textbf{0.555} & 0.482 & \textbf{0.472} & 0.662 & \textbf{0.497} \\
+\midrule
+\multirow{2}{*}{336} & MSE & 1.298 & \textbf{0.747} & 0.579 & \textbf{0.557} & 1.249 & \textbf{0.636} \\
+ & MAE & 0.901 & \textbf{0.608} & 0.552 & \textbf{0.522} & 0.872 & \textbf{0.569} \\
+\midrule
 \multirow{2}{*}{720} & MSE & 1.502 & \textbf{1.097} & 0.716 & \textbf{0.676} & 1.322 & \textbf{0.743} \\
  & MAE & 0.981 & \textbf{0.773} & 0.628 & \textbf{0.597} & 0.892 & \textbf{0.633} \\
+\midrule
+\multirow{2}{*}{960} & MSE & 1.433 & \textbf{1.235} & 0.823 & \textbf{0.768} & 1.376 & \textbf{0.807} \\
+ & MAE & 0.935 & \textbf{0.831} & 0.670 & \textbf{0.643} & 0.929 & \textbf{0.666} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-%% ── Paper reference ──────────────────────────────────────────────────────────
+%% ── Paper reference (Table 1) ───────────────────────────────────────────────
 \begin{table}[h]\centering\small
-\caption{Paper Table 1 (ETTh\textsubscript{1}, 5 seeds, selected pred lengths)}
+\caption{Paper Table 1 (ETTh\textsubscript{1}, 5 seeds)}
 \begin{tabular}{llcccccc}
 \toprule
 Pred & Metric & Informer & +RevIN & N-BEATS & +RevIN & SCINet & +RevIN \\
@@ -51,36 +60,77 @@ Pred & Metric & Informer & +RevIN & N-BEATS & +RevIN & SCINet & +RevIN \\
 \multirow{2}{*}{24} & MSE & 0.550 & \textbf{0.504} & 0.478 & \textbf{0.330} & 0.338 & \textbf{0.308} \\
  & MAE & \textbf{0.456} & 0.472 & 0.505 & \textbf{0.373} & 0.373 & \textbf{0.347} \\
 \midrule
+\multirow{2}{*}{168} & MSE & 1.278 & \textbf{1.058} & 1.005 & \textbf{0.515} & 0.527 & \textbf{0.467} \\
+ & MAE & 0.853 & \textbf{0.693} & 0.782 & \textbf{0.483} & 0.513 & \textbf{0.471} \\
+\midrule
+\multirow{2}{*}{336} & MSE & 1.418 & \textbf{0.849} & 1.178 & \textbf{0.515} & 0.527 & \textbf{0.513} \\
+ & MAE & 0.938 & \textbf{0.642} & 0.832 & \textbf{0.483} & 0.513 & \textbf{0.474} \\
+\midrule
 \multirow{2}{*}{720} & MSE & 1.357 & \textbf{0.926} & 1.389 & \textbf{0.576} & 0.571 & \textbf{0.507} \\
  & MAE & 0.945 & \textbf{0.717} & 0.932 & \textbf{0.534} & 0.596 & \textbf{0.505} \\
+\midrule
+\multirow{2}{*}{960} & MSE & 1.383 & \textbf{0.902} & 1.383 & \textbf{0.678} & 0.604 & \textbf{0.545} \\
+ & MAE & 0.990 & \textbf{0.712} & 0.932 & \textbf{0.575} & 0.621 & \textbf{0.526} \\
 \bottomrule\end{tabular}\end{table}
 
 %% ── Delta (Ours − Paper) ─────────────────────────────────────────────────────
 \begin{table}[h]\centering\small
 \caption{Our MSE $-$ Paper MSE (ETTh\textsubscript{1}). Negative = we are better.}
-\begin{tabular}{lcccc}
+\begin{tabular}{lcccccccccc}
 \toprule
-Model & \multicolumn{2}{c}{pred=24} & \multicolumn{2}{c}{pred=720} \\
- & Base & +RevIN & Base & +RevIN \\
+Model & \multicolumn{2}{c}{pred=24} & \multicolumn{2}{c}{pred=168} & \multicolumn{2}{c}{pred=336} & \multicolumn{2}{c}{pred=720} & \multicolumn{2}{c}{pred=960} \\
+ & Base & +RevIN & Base & +RevIN & Base & +RevIN & Base & +RevIN & Base & +RevIN \\
 \midrule
-Informer & +0.016 & +0.018 & +0.145 & +0.171 \\
-N-BEATS & -0.101 & +0.033 & -0.673 & +0.100 \\
-SCINet & +0.110 & +0.085 & +0.751 & +0.236 \\
+Informer & +0.016 & +0.018 & -0.131 & -0.430 & -0.120 & -0.102 & +0.145 & +0.171 & +0.050 & +0.333 \\
+N-BEATS & -0.101 & +0.033 & -0.505 & -0.025 & -0.599 & +0.042 & -0.673 & +0.100 & -0.560 & +0.090 \\
+SCINet & +0.110 & +0.085 & +0.302 & +0.058 & +0.722 & +0.123 & +0.751 & +0.236 & +0.772 & +0.262 \\
 \bottomrule\end{tabular}\end{table}
 
-%% ── Nasdaq-100 extension ─────────────────────────────────────────────────────
-\bigskip
-\noindent\textbf{Extension: Nasdaq-100 (financial non-stationary data).}
-The original paper does not include financial time series.
-We apply the same three models to Nasdaq-100 (NDX) 5-min bars,
-forecasting 60 steps ($\approx$5\,h ahead), to test whether RevIN's
-distributional shift correction generalises beyond the ETT benchmark.
+%% ── Table 2: fixed input_len=48 ─────────────────────────────────────────────
+\begin{table}[h]\centering\small
+\caption{Ours vs Paper --- ETTh\textsubscript{1}, fixed input=48 (Table 2 setting). Bold = better of baseline vs +RevIN.}
+\begin{tabular}{llcccccc}
+\toprule
+Pred & Metric & \multicolumn{2}{c}{Informer} & \multicolumn{2}{c}{N-BEATS} & \multicolumn{2}{c}{SCINet} \\
+ &  & Base & +RevIN & Base & +RevIN & Base & +RevIN \\
+\midrule
+\multirow{2}{*}{48} & MSE & 0.719 & \textbf{0.520} & \textbf{0.424} & 0.427 & 0.510 & \textbf{0.442} \\
+ & MAE & 0.614 & \textbf{0.481} & 0.427 & \textbf{0.425} & 0.497 & \textbf{0.436} \\
+\midrule
+\multirow{2}{*}{168} & MSE & 0.924 & \textbf{0.742} & 0.526 & \textbf{0.524} & 0.678 & \textbf{0.560} \\
+ & MAE & 0.730 & \textbf{0.593} & 0.489 & \textbf{0.486} & 0.587 & \textbf{0.501} \\
+\midrule
+\multirow{2}{*}{336} & MSE & 1.376 & \textbf{0.759} & \textbf{0.587} & 0.604 & 0.895 & \textbf{0.629} \\
+ & MAE & 0.932 & \textbf{0.609} & 0.537 & \textbf{0.529} & 0.705 & \textbf{0.540} \\
+\midrule
+\multirow{2}{*}{720} & MSE & 1.033 & \textbf{0.835} & \textbf{0.705} & 0.715 & 1.027 & \textbf{0.738} \\
+ & MAE & 0.780 & \textbf{0.652} & 0.607 & \textbf{0.595} & 0.768 & \textbf{0.606} \\
+\midrule
+\multirow{2}{*}{960} & MSE & 1.351 & \textbf{1.114} & 0.829 & \textbf{0.810} & 1.060 & \textbf{0.809} \\
+ & MAE & 0.901 & \textbf{0.762} & 0.681 & \textbf{0.645} & 0.791 & \textbf{0.644} \\
+\bottomrule\end{tabular}\end{table}
+
+%% ── Nasdaq-100 ───────────────────────────────────────────────────────────────
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{fig_nasdaq_all_models.png}
+  \caption{Nasdaq-100 NDX --- all three models, baseline (dashed) vs +RevIN (solid),
+  pred=60 steps ($\approx$5h). Last 1000 test steps shown, followed by one-shot forecast.}
+\end{figure}
+
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\linewidth]{fig6_nasdaq_paper_style.png}
-  \caption{Nasdaq-100 NDX --- Fig~6 style. N-BEATS baseline vs +RevIN, pred=60,
-  seed=12. RevIN tracks the shifting price mean; baseline drifts.}
+  \includegraphics[width=\linewidth]{fig6_nasdaq_pred60.png}
+  \caption{Nasdaq-100 NDX --- N-BEATS baseline vs +RevIN, pred=60 steps ($\approx$5h),
+  seed=12. Full test series with forecast region highlighted.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{fig6_nasdaq_pred60_zoom.png}
+  \caption{Nasdaq-100 NDX --- zoomed view (context + forecast). RevIN tracks the
+  shifting price mean; baseline drifts.}
 \end{figure}
 
 \begin{table}[H]\centering\small

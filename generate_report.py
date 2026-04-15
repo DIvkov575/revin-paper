@@ -3,7 +3,7 @@
 Generate figures and LaTeX comparison report from completed training results.
 Produces:
   paper_output/fig1_forecast.pdf   — Fig 1 equivalent
-  paper_output/table1_partial.tex  — Table 1 partial (ETTh1, pred=24/720)
+  paper_output/table1_partial.tex  — Table 1 (all available pred lengths)
   paper_output/comparison.tex      — Full LaTeX document
 """
 import json
@@ -16,15 +16,59 @@ from pathlib import Path
 OUT = Path("paper_output")
 OUT.mkdir(exist_ok=True)
 
-# ── load results ──────────────────────────────────────────────────────────────
-job1 = json.load(open("results/job1/all_results.json"))["table1"]
-job2 = json.load(open("results/job2/all_results.json"))["table1"]
-results = {**job1, **job2}
+# ── load and merge all ETTh1 results ─────────────────────────────────────────
+# Each file contributes a subset of models / pred lengths; merge them all.
+RESULT_FILES = [
+    ("results/job1/all_results.json",          "table1"),
+    ("results/job2/all_results.json",           "table1"),
+    ("results/job2/table1_informer_scinet.json", None),   # top-level is already the section
+    ("results/job2/table1_extended.json",        None),
+]
 
-def get_avg(model, norm, pred):
-    key = f"ETTh1/{model}/{norm}"
-    run_key = f"{model}_{norm}_pred{pred}"
-    return results[key][run_key]["avg"]
+results: dict = {}   # "ETTh1/{model}/{norm}" -> {run_key -> {per_seed, avg}}
+
+for fpath, section in RESULT_FILES:
+    p = Path(fpath)
+    if not p.exists():
+        print(f"Warning: {fpath} not found, skipping")
+        continue
+    raw = json.load(open(p))
+    # Some files have a top-level section key; others are already the section dict
+    blob = raw[section] if section and section in raw else raw
+    for key, runs in blob.items():
+        # Normalise keys: job1/job2 use "ETTh1/model/norm"; extended files use same format
+        if not key.startswith("ETTh1/"):
+            key = f"ETTh1/{key}"
+        if key not in results:
+            results[key] = {}
+        results[key].update(runs)
+
+# Table 2 (fixed input_len=48) — separate dict
+table2: dict = {}   # "{model}/{norm}" -> {run_key -> {avg}}
+t2_path = Path("results/job2/table2.json")
+if t2_path.exists():
+    raw2 = json.load(open(t2_path))
+    blob2 = raw2.get("table2", raw2)
+    for key, runs in blob2.items():
+        table2[key] = runs
+
+# ── helper accessors ──────────────────────────────────────────────────────────
+def get_avg(model, norm, pred, table="table1"):
+    if table == "table1":
+        key = f"ETTh1/{model}/{norm}"
+        run_key = f"{model}_{norm}_pred{pred}"
+        return results[key][run_key]["avg"]
+    else:
+        key = f"{model}/{norm}"
+        run_key = f"{model}_{norm}_pred{pred}"
+        return table2[key][run_key]["avg"]
+
+def has_result(model, norm, pred, table="table1"):
+    try:
+        get_avg(model, norm, pred, table)
+        return True
+    except (KeyError, TypeError):
+        return False
 
 def get_forecast(model, norm, pred):
     key = f"ETTh1/{model}/{norm}"
@@ -34,10 +78,6 @@ def get_forecast(model, norm, pred):
 
 
 # ── Fig 1: Forecast comparison ────────────────────────────────────────────────
-# Matches paper layout: 2 rows × 3 cols
-#   row (a): baseline (no norm) — all 3 models, pred=24
-#   row (b): +RevIN             — all 3 models, pred=24
-# We overlay ground truth, baseline, and +RevIN together per panel
 MODELS = ["informer", "nbeats", "scinet"]
 LABELS = ["Informer", "N-BEATS", "SCINet"]
 COLOR_GT   = "#e41a1c"
@@ -67,7 +107,7 @@ for col, (model, label) in enumerate(zip(MODELS, LABELS)):
         x     = np.arange(len(gt))
 
         ax.plot(x, gt,   color=COLOR_GT,   lw=1.2, label="Ground Truth")
-        ax.plot(x, base, color=COLOR_BASE, lw=1.0, ls="--", label=label,        alpha=0.85)
+        ax.plot(x, base, color=COLOR_BASE, lw=1.0, ls="--", label=label,            alpha=0.85)
         ax.plot(x, rev,  color=COLOR_REV,  lw=1.0, ls="-",  label=f"{label}+RevIN", alpha=0.85)
         ax.set_title(f"({['a','b'][row]}) {label}", fontsize=8, loc="left")
         ax.tick_params(labelsize=6)
@@ -86,41 +126,42 @@ plt.close()
 print("Saved fig1_forecast.pdf/png")
 
 
-# ── Table 1 partial: LaTeX ─────────────────────────────────────────────────
-PRED_LENS = [24, 720]
-NORM_PAIRS = [("none", "revin")]
-
+# ── Shared formatting helpers ─────────────────────────────────────────────────
 def fmt(val):
     return f"{val:.3f}"
 
 def bold(val, ref):
-    """Bold if better than ref."""
     return f"\\textbf{{{fmt(val)}}}" if val < ref else fmt(val)
+
+
+# ── Table 1: Our results, all available pred lengths ─────────────────────────
+ALL_PREDS   = [24, 48, 168, 336, 720, 960]
+PRED_LENS   = [p for p in ALL_PREDS if all(has_result(m, n, p)
+               for m in MODELS for n in ("none", "revin"))]
+print(f"Table 1 pred lengths with full coverage: {PRED_LENS}")
 
 lines = []
 lines.append(r"\begin{table}[t]")
 lines.append(r"\centering")
-lines.append(r"\caption{Ours --- ETTh\textsubscript{1}, pred $\in$ \{24, 720\}, 1 seed. "
+lines.append(r"\caption{Ours --- ETTh\textsubscript{1}, all pred lengths, 1 seed. "
              r"Bold = better of baseline vs +RevIN.}")
-lines.append(r"\label{tab:table1_partial}")
+lines.append(r"\label{tab:table1_ours}")
 lines.append(r"\small")
 lines.append(r"\begin{tabular}{ll" + "cc" * len(MODELS) + "}")
 lines.append(r"\toprule")
 
-# header row 1
 header1 = r"Pred & Metric"
 for lbl in LABELS:
     header1 += f" & \\multicolumn{{2}}{{c}}{{{lbl}}}"
 lines.append(header1 + r" \\")
 
-# header row 2
 header2 = r" & "
 for _ in MODELS:
     header2 += r" & Base & +RevIN"
 lines.append(header2 + r" \\")
 lines.append(r"\midrule")
 
-for pred in PRED_LENS:
+for pi, pred in enumerate(PRED_LENS):
     for i, metric in enumerate(["MSE", "MAE"]):
         mr = f"\\multirow{{2}}{{*}}{{{pred}}}" if i == 0 else ""
         row = f"{mr} & {metric}"
@@ -131,14 +172,17 @@ for pred in PRED_LENS:
             bv, rv = base_avg[key], rev_avg[key]
             row += f" & {bold(bv, rv)} & {bold(rv, bv)}"
         lines.append(row + r" \\")
-    lines.append(r"\midrule" if pred != PRED_LENS[-1] else r"\bottomrule")
+    lines.append(r"\midrule" if pi < len(PRED_LENS) - 1 else r"\bottomrule")
 
 lines.append(r"\end{tabular}")
 lines.append(r"\end{table}")
+table_tex = "\n".join(lines)
 
-# Paper reference values read directly from Table 1 image (ETTh1, 5 seeds)
-# Format: pred -> (informer_base, informer_revin, nbeats_base, nbeats_revin, scinet_base, scinet_revin)
-# Each entry is (MSE, MAE)
+(OUT / "table1_partial.tex").write_text(table_tex)
+print("Saved table1_partial.tex")
+
+
+# ── Paper reference Table 1 ────────────────────────────────────────────────
 PAPER_TABLE1_ETTH1 = {
     24:  [(.550,.456), (.504,.472), (.478,.505), (.330,.373), (.338,.373), (.308,.347)],
     48:  [(.772,.668), (.646,.547), (.536,.542), (.372,.400), (.436,.459), (.365,.389)],
@@ -148,14 +192,10 @@ PAPER_TABLE1_ETTH1 = {
     960: [(1.383,.990), (.902,.712),(1.383,.932), (.678,.575), (.604,.621), (.545,.526)],
 }
 
-table_tex = "\n".join(lines)
-
-# ── helpers for paper reference and delta tables ───────────────────────────────
-
 def _build_paper_table():
-    avail = sorted(k for k in PAPER_TABLE1_ETTH1 if k in [24, 720])  # only preds we have
+    avail = [p for p in PRED_LENS if p in PAPER_TABLE1_ETTH1]
     rows = [r"\begin{table}[h]\centering\small",
-            r"\caption{Paper Table 1 (ETTh\textsubscript{1}, 5 seeds, selected pred lengths)}",
+            r"\caption{Paper Table 1 (ETTh\textsubscript{1}, 5 seeds)}",
             r"\begin{tabular}{ll" + "cc" * 3 + "}",
             r"\toprule",
             r"Pred & Metric & Informer & +RevIN & N-BEATS & +RevIN & SCINet & +RevIN \\",
@@ -176,35 +216,76 @@ def _build_paper_table():
     rows += [r"\bottomrule\end{tabular}\end{table}"]
     return "\n".join(rows)
 
+
 def _build_delta_table():
-    """Table showing (our MSE - paper MSE) for available pred lengths."""
-    avail_preds = [p for p in [24, 720] if p in PAPER_TABLE1_ETTH1]
+    avail = [p for p in PRED_LENS if p in PAPER_TABLE1_ETTH1]
     models_info = [("informer", "Informer", 0), ("nbeats", "N-BEATS", 1), ("scinet", "SCINet", 2)]
+    cols = len(avail)
     rows = [r"\begin{table}[h]\centering\small",
             r"\caption{Our MSE $-$ Paper MSE (ETTh\textsubscript{1}). Negative = we are better.}",
-            r"\begin{tabular}{l" + "cc" * len(avail_preds) + "}",
+            r"\begin{tabular}{l" + "cc" * cols + "}",
             r"\toprule",
-            "Model" + "".join(f" & \\multicolumn{{2}}{{c}}{{pred={p}}}" for p in avail_preds) + r" \\",
-            " & " + " & ".join(["Base & +RevIN"] * len(avail_preds)) + r" \\",
+            "Model" + "".join(f" & \\multicolumn{{2}}{{c}}{{pred={p}}}" for p in avail) + r" \\",
+            " & " + " & ".join(["Base & +RevIN"] * cols) + r" \\",
             r"\midrule"]
     for model, label, pidx in models_info:
         row = label
-        for pred in avail_preds:
-            paper_vals = PAPER_TABLE1_ETTH1[pred]
+        for pred in avail:
             try:
                 our_b = get_avg(model, "none",  pred)["mse_mean"]
                 our_r = get_avg(model, "revin", pred)["mse_mean"]
-                pb = paper_vals[pidx*2][0]
-                pr = paper_vals[pidx*2+1][0]
-                db, dr = our_b - pb, our_r - pr
-                row += f" & {db:+.3f} & {dr:+.3f}"
+                pb = PAPER_TABLE1_ETTH1[pred][pidx*2][0]
+                pr = PAPER_TABLE1_ETTH1[pred][pidx*2+1][0]
+                row += f" & {our_b - pb:+.3f} & {our_r - pr:+.3f}"
             except Exception:
                 row += " & --- & ---"
         rows.append(row + r" \\")
     rows += [r"\bottomrule\end{tabular}\end{table}"]
     return "\n".join(rows)
-(OUT / "table1_partial.tex").write_text(table_tex)
-print("Saved table1_partial.tex")
+
+
+# ── Table 2: fixed input_len=48 ───────────────────────────────────────────────
+PAPER_TABLE2_ETTH1 = {
+    48:  [(.772,.668), (.646,.547), (.536,.542), (.372,.400), (.436,.459), (.365,.389)],
+    168: [(1.278,.853),(1.058,.693),(1.005,.782), (.515,.483), (.527,.513), (.467,.471)],
+    336: [(1.418,.938), (.849,.642),(1.178,.832), (.515,.483), (.527,.513), (.513,.474)],
+    720: [(1.357,.945), (.926,.717),(1.389,.932), (.576,.534), (.571,.596), (.507,.505)],
+    960: [(1.383,.990), (.902,.712),(1.383,.932), (.678,.575), (.604,.621), (.545,.526)],
+}
+
+def _build_table2():
+    avail = [p for p in ALL_PREDS if has_result("informer", "none", p, "table2")]
+    if not avail:
+        return ""
+    rows = [r"\begin{table}[h]\centering\small",
+            r"\caption{Ours vs Paper --- ETTh\textsubscript{1}, fixed input=48 (Table 2 setting). "
+            r"Bold = better of baseline vs +RevIN.}",
+            r"\begin{tabular}{ll" + "cc" * len(MODELS) + "}",
+            r"\toprule"]
+    h1 = r"Pred & Metric"
+    for lbl in LABELS:
+        h1 += f" & \\multicolumn{{2}}{{c}}{{{lbl}}}"
+    rows.append(h1 + r" \\")
+    rows.append(r" &  & Base & +RevIN & Base & +RevIN & Base & +RevIN \\")
+    rows.append(r"\midrule")
+    for pi, pred in enumerate(avail):
+        for i, metric in enumerate(["MSE", "MAE"]):
+            mr = f"\\multirow{{2}}{{*}}{{{pred}}}" if i == 0 else ""
+            row = f"{mr} & {metric}"
+            for model in MODELS:
+                try:
+                    ba = get_avg(model, "none",  pred, "table2")
+                    ra = get_avg(model, "revin", pred, "table2")
+                    k = "mse_mean" if metric == "MSE" else "mae_mean"
+                    bv, rv = ba[k], ra[k]
+                    row += f" & {bold(bv, rv)} & {bold(rv, bv)}"
+                except Exception:
+                    row += " & --- & ---"
+            rows.append(row + r" \\")
+        if pi < len(avail) - 1:
+            rows.append(r"\midrule")
+    rows += [r"\bottomrule\end{tabular}\end{table}"]
+    return "\n".join(rows)
 
 
 # ── Nasdaq results table ──────────────────────────────────────────────────────
@@ -215,7 +296,6 @@ def _build_nasdaq_table():
         "SCINet":   ndx_dir / "nasdaq_results_scinet.json",
         "Informer": ndx_dir / "nasdaq_results_informer.json",
     }
-
     rows = [
         r"\begin{table}[H]\centering\small",
         r"\caption{Nasdaq-100 (NDX), pred=60, 5-min bars --- baseline vs +RevIN. "
@@ -226,30 +306,25 @@ def _build_nasdaq_table():
         r"Model & Base MSE & +RevIN MSE & Base MAE & +RevIN MAE \\",
         r"\midrule",
     ]
-
     for model_label, fpath in nasdaq_files.items():
         if not fpath.exists():
             rows.append(f"{model_label} & --- & --- & --- & --- \\\\")
             continue
         data = json.load(open(fpath))
-        b_mse = data["none"]["mse"]
-        r_mse = data["revin"]["mse"]
-        b_mae = data["none"]["mae"]
-        r_mae = data["revin"]["mae"]
-
-        def _b(v, ref):
-            return f"\\textbf{{{v:.4f}}}" if v < ref else f"{v:.4f}"
-
+        b_mse, r_mse = data["none"]["mse"], data["revin"]["mse"]
+        b_mae, r_mae = data["none"]["mae"], data["revin"]["mae"]
+        def _b(v, ref): return f"\\textbf{{{v:.4f}}}" if v < ref else f"{v:.4f}"
         rows.append(
             f"{model_label} & {_b(b_mse, r_mse)} & {_b(r_mse, b_mse)}"
             f" & {_b(b_mae, r_mae)} & {_b(r_mae, b_mae)} \\\\"
         )
-
     rows += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
     return "\n".join(rows)
 
 
 # ── Full LaTeX document ───────────────────────────────────────────────────────
+t2_tex = _build_table2()
+
 doc = r"""\documentclass[11pt]{article}
 \usepackage[margin=0.85in]{geometry}
 \usepackage{graphicx}
@@ -273,23 +348,19 @@ doc = r"""\documentclass[11pt]{article}
   (Informer, N-BEATS, SCINet).}
 \end{figure}
 
-%% ── Our results ──────────────────────────────────────────────────────────────
+%% ── Our results (Table 1) ────────────────────────────────────────────────────
 """ + table_tex + r"""
 
-%% ── Paper reference ──────────────────────────────────────────────────────────
+%% ── Paper reference (Table 1) ───────────────────────────────────────────────
 """ + _build_paper_table() + r"""
 
 %% ── Delta (Ours − Paper) ─────────────────────────────────────────────────────
-""" + _build_delta_table() + r"""
+""" + _build_delta_table() + (r"""
 
-%% ── Nasdaq-100 extension ─────────────────────────────────────────────────────
-\bigskip
-\noindent\textbf{Extension: Nasdaq-100 (financial non-stationary data).}
-The original paper does not include financial time series.
-We apply the same three models to Nasdaq-100 (NDX) 5-min bars,
-forecasting 60 steps ($\approx$5\,h ahead), to test whether RevIN's
-distributional shift correction generalises beyond the ETT benchmark.
+%% ── Table 2: fixed input_len=48 ─────────────────────────────────────────────
+""" + t2_tex if t2_tex else "") + r"""
 
+%% ── Nasdaq-100 ───────────────────────────────────────────────────────────────
 \begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{fig6_nasdaq_paper_style.png}
